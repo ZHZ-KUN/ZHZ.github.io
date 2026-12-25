@@ -3,6 +3,27 @@ function iscorrect(choice,correct){
   return choice===correct;
 }
 
+function saveProgress(){
+  let progress = {
+    currentIndex: currentIndex,
+    score: score
+  };
+
+  localStorage.setItem(
+    "quizProgress",
+    JSON.stringify(progress)
+  );
+}
+
+function loadProgress(){
+  let saved=localStorage.getItem("quizProgress");
+  if (saved){
+    let progress = JSON.parse(saved);
+
+    currentIndex = progress.currentIndex;
+    score = progress.score;
+  }
+}
 const questions = [
     {
         title: "JavaScript 文件的扩展名是什么？",
@@ -90,6 +111,7 @@ form.addEventListener("submit",function(event){
   else{
     feedback.textContent="回答错误。" + question.explanation;
   }
+  saveProgress();
 
   submitButton.disabled=true;
   nextButton.hidden=false;
@@ -106,13 +128,16 @@ form.addEventListener("submit",function(event){
 nextButton.addEventListener("click",function(){
 
   currentIndex+=1;
+  
   if (currentIndex < questions.length){
+    saveProgress();
     showQuestion();
   }
   else{
+    localStorage.removeItem("quizProgress");
     showResult();
   }
-})
+});
 
 function showResult(){
   questionBox.hidden=true;
@@ -125,10 +150,12 @@ function showResult(){
 }
 
 restartButton.addEventListener("click",function(){
+  localStorage.removeItem("quizProgress");
   currentIndex=0;
   score=0;
   restartButton.hidden=true;
   showQuestion();
 })
 
+loadProgress();
 showQuestion();
