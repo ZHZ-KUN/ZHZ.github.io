@@ -77,6 +77,34 @@ const nextButton=document.querySelector("#next");
 const restartButton=document.querySelector("#restart");
 const questionBox = document.querySelector("#questionBox");
 
+const key=`quizRecord_${questions.length}`;
+
+function loadRecord(){
+  const saved=localStorage.getItem(key);
+
+  if (saved){
+    return JSON.parse(saved);
+  }
+
+  return {
+    bestScore:0,
+    attempts:0,
+    questionCount:questions.length
+  };
+}
+
+function saveRecord(score){
+  const record=loadRecord();
+
+  record.attempts+=1;
+
+  if (score>record.bestScore){
+    record.bestScore=score;
+  }
+
+  localStorage.setItem(key,JSON.stringify(record));
+}
+
 function showQuestion(){
   const question=questions[currentIndex];
   progress.textContent= "第 "+ (currentIndex+1) + " / " + questions.length + " 题";
@@ -144,8 +172,11 @@ function showResult(){
   submitButton.hidden=true;
   nextButton.hidden=true;
 
+  saveRecord(score);
+  const record=loadRecord();
+
   progress.textContent="答题完成";
-  feedback.textContent="你的最终得分是："+ score + " / " +questions.length;
+  feedback.textContent="你的最终得分是："+ score + " / " +questions.length +" ; "+"最高分数是：" + record.bestScore + " ; " + "尝试次数：" + record.attempts;
   restartButton.hidden=false;
 }
 
@@ -159,3 +190,4 @@ restartButton.addEventListener("click",function(){
 
 loadProgress();
 showQuestion();
+
