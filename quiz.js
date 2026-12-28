@@ -1,29 +1,7 @@
+// ====================
+// 1. 数据和配置
+// ====================
 
-function iscorrect(choice,correct){
-  return choice===correct;
-}
-
-function saveProgress(){
-  let progress = {
-    currentIndex: currentIndex,
-    score: score
-  };
-
-  localStorage.setItem(
-    "quizProgress",
-    JSON.stringify(progress)
-  );
-}
-
-function loadProgress(){
-  let saved=localStorage.getItem("quizProgress");
-  if (saved){
-    let progress = JSON.parse(saved);
-
-    currentIndex = progress.currentIndex;
-    score = progress.score;
-  }
-}
 const questions = [
     {
         title: "JavaScript 文件的扩展名是什么？",
@@ -61,30 +39,80 @@ const questions = [
         explanation: "querySelector 可以按照选择器查找网页元素。"
     }
 ];
-  
-let currentIndex=0;
-let score=0;
 
+
+// ====================
+// 2. 获取网页元素
+// ====================
+// 旧进度没有记录本题是否判过分。新进度单独保存，历史成绩沿用原来的键。
+const progressKey = `quizProgress_v2_${questions.length}`;
+const recordKey = `quizRecord_${questions.length}`;
+
+// 2. 网页元素。变量名可以变，# 后面的 id 要和 HTML 保持一致。
 const form = document.querySelector("#quiz");
-const title=document.querySelector("#title")
+const progressText = document.querySelector("#progress");
+const questionBox = document.querySelector("#questionBox");
+const questionTitle = document.querySelector("#title");
 const optionA = document.querySelector("#optionA");
 const optionB = document.querySelector("#optionB");
 const feedback = document.querySelector("#feedback");
-const progress = document.querySelector("#progress");
-
 const submitButton = document.querySelector("#submit");
-const nextButton=document.querySelector("#next");
-const restartButton=document.querySelector("#restart");
-const questionBox = document.querySelector("#questionBox");
-const clearRecord=document.querySelector("#clearRecord");
+const nextButton = document.querySelector("#next");
+const restartButton = document.querySelector("#restart");
+const clearRecordButton = document.querySelector("#clearRecord");
 
-const key=`quizRecord_${questions.length}`;
+// ====================
+// 3. 状态和业务规则
+// ====================
+
+function createNewQuiz(){
+  return {
+    currentIndex:0,
+    score:0,
+    submittedChoice:null,
+    finished:false,
+  };
+}
+
+function isCorrect(choice,correctAnswer){
+  return choice===correctAnswer;
+}
+
+// ====================
+// 4. 数据存储
+// ====================
+
+function readData(key){
+  const text = localStorage.getItem(key);
+  if (text === null) return null;
+
+  try {
+    return JSON.parse(text);
+  } catch{
+    return null;
+  }
+}
+
+function loadProgress(){
+  const saved=readData(progressKey);
+  if (!saved || !questions[saved.currentIndex]){
+    return createNewQuiz();
+  }
+  return saved;
+}
+
+function saveProgress(){
+  localStorage.setItem(
+    progressKey,
+    JSON.stringify(state)
+  );
+}
 
 function loadRecord(){
-  const saved=localStorage.getItem(key);
+  const saved=readData(recordKey);
 
   if (saved){
-    return JSON.parse(saved);
+    return saved;
   }
 
   return {
@@ -94,109 +122,148 @@ function loadRecord(){
   };
 }
 
-function saveRecord(score){
+function saveRecord(finalScore){
   const record=loadRecord();
 
   record.attempts+=1;
 
-  if (score>record.bestScore){
-    record.bestScore=score;
+  if (finalScore>record.bestScore){
+    record.bestScore=finalScore;
   }
 
-  localStorage.setItem(key,JSON.stringify(record));
+  localStorage.setItem(recordKey,JSON.stringify(record));
+  return record;
 }
 
-function showQuestion(){
-  const question=questions[currentIndex];
-  progress.textContent= "第 "+ (currentIndex+1) + " / " + questions.length + " 题";
 
-  title.textContent=question.title;
+
+// ====================
+// 5. 页面显示
+// ====================
+
+function showQuestion(){
+  const question=questions[state.currentIndex];
+  const hasAnswered = state.submittedChoice !== null;
+  const isLastQuestion = state.currentIndex === questions.length -1;
+  progressText.textContent= `第 ${state.currentIndex + 1} / ${questions.length} 题`;
+
+  questionTitle.textContent=question.title;
   optionA.textContent=question.a;
   optionB.textContent=question.b;
 
   form.reset();
   feedback.textContent="";
-  questionBox.hidden = false;
-  submitButton.hidden = false;
-  submitButton.disabled = false;
-  nextButton.hidden = true;
-  questionBox.disabled = false;
+  if (hasAnswered){
+    form.elements.choice.value = state.submittedChoice;
+    if (isCorrect(state.submittedChoice, question.correct)) {
+      feedback.textContent = "回答正确！";
+    } else {
+      feedback.textContent = "回答错误。" + question.explanation;
+    }
+  }
 
+  questionBox.hidden = false;
+  questionBox.disabled = hasAnswered;
+  submitButton.hidden = false;
+  submitButton.disabled = hasAnswered;
+  nextButton.hidden = !hasAnswered;
+  if (isLastQuestion) {
+    nextButton.textContent = "查看结果";
+  } else {
+    nextButton.textContent = "下一题";
+  }
+  restartButton.hidden = true;
 }
 
-form.addEventListener("submit",function(event){
+
+function showResult(finalScore,record){
+  questionBox.hidden=true;
+  submitButton.hidden=true;
+  nextButton.hidden=true;
+  restartButton.hidden=false;
+
+  progressText.textContent="答题完成";
+  feedback.textContent =
+    `本次得分 ${finalScore} / ${questions.length} ` +
+    `最高分 ${record.bestScore} 尝试次数 ${record.attempts}`;
+  
+}
+
+
+// ====================
+// 6. 用户操作
+// ====================
+
+function handleSubmit(event){
   event.preventDefault();
+  if (state.finished || state.submittedChoice !== null) return;
   const selected=form.querySelector('input[name="choice"]:checked');
   if (!selected){
     feedback.textContent="请选择答案";
     return;
   }
 
-  const question=questions[currentIndex];
-  if (iscorrect(selected.value,question.correct)){
-    score+=1;
-    feedback.textContent="回答正确！";
-  }
-  else{
-    feedback.textContent="回答错误。" + question.explanation;
+  const question=questions[state.currentIndex];
+  state.submittedChoice = selected.value;
+  if (isCorrect(selected.value,question.correct)){
+    state.score+=1;
   }
   saveProgress();
-
-  submitButton.disabled=true;
-  nextButton.hidden=false;
-  questionBox.disabled = true;
-  if (currentIndex==questions.length-1){
-    nextButton.textContent="查看结果";
-  }
-  else{
-    nextButton.textContent="下一题";
-  }
-  
-});
-
-nextButton.addEventListener("click",function(){
-
-  currentIndex+=1;
-  
-  if (currentIndex < questions.length){
-    saveProgress();
-    showQuestion();
-  }
-  else{
-    localStorage.removeItem("quizProgress");
-    showResult();
-  }
-});
-
-function showResult(){
-  questionBox.hidden=true;
-  submitButton.hidden=true;
-  nextButton.hidden=true;
-
-  saveRecord(score);
-  const record=loadRecord();
-
-  progress.textContent="答题完成";
-  feedback.textContent="你的最终得分是："+ score + " / " +questions.length +" ; "+"最高分数是：" + record.bestScore + " ; " + "尝试次数：" + record.attempts;
-  restartButton.hidden=false;
+  showQuestion();
 }
 
-restartButton.addEventListener("click",function(){
-  localStorage.removeItem("quizProgress");
-  currentIndex=0;
-  score=0;
-  restartButton.hidden=true;
-  showQuestion();
-});
+function handleNext(){
+  if (state.finished || state.submittedChoice === null) return;
 
-clearRecord.addEventListener("click",function(){
-  if(confirm("确定要清空历史成绩吗？")){
-    localStorage.removeItem("quizRecord_5");
-    alert("历史成绩已清空");
-    location.reload();
+  if (state.currentIndex === questions.length - 1) {
+    finishQuiz();
+    return;
   }
-});
 
-loadProgress();
+  state.currentIndex += 1;
+  state.submittedChoice = null;
+  saveProgress();
+  showQuestion();
+}
+
+function handleRestart(){
+  localStorage.removeItem(progressKey);
+  state=createNewQuiz();
+  showQuestion();
+}
+
+function handleClearRecord(){
+  if (!confirm("确定要清空这套题的历史成绩吗？")) return;
+  localStorage.removeItem(recordKey);
+  
+  if (state.finished){
+    showResult(state.score,loadRecord());
+  }
+  alert("历史成绩已清空");
+}
+
+function finishQuiz(){
+  if (state.finished) return;
+  state.finished=true;
+  const record=saveRecord(state.score);
+  localStorage.removeItem(progressKey);
+  showResult(state.score,record);
+
+}
+
+// ====================
+// 7. 启动界面
+// ====================
+
+let state = loadProgress();
+
+form.addEventListener("submit",handleSubmit);
+
+nextButton.addEventListener("click",handleNext);
+
+restartButton.addEventListener("click",handleRestart);
+
+clearRecordButton.addEventListener("click",handleClearRecord);
+
 showQuestion();
 
