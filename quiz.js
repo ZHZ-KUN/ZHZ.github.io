@@ -76,6 +76,7 @@ const submitButton = document.querySelector("#submit");
 const nextButton=document.querySelector("#next");
 const restartButton=document.querySelector("#restart");
 const questionBox = document.querySelector("#questionBox");
+const clearRecord=document.querySelector("#clearRecord");
 
 const key=`quizRecord_${questions.length}`;
 
@@ -186,7 +187,15 @@ restartButton.addEventListener("click",function(){
   score=0;
   restartButton.hidden=true;
   showQuestion();
-})
+});
+
+clearRecord.addEventListener("click",function(){
+  if(confirm("确定要清空历史成绩吗？")){
+    localStorage.removeItem("quizRecord_5");
+    alert("历史成绩已清空");
+    location.reload();
+  }
+});
 
 loadProgress();
 showQuestion();
