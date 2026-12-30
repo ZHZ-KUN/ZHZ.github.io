@@ -2,51 +2,94 @@
 // 1. 数据和配置
 // ====================
 
-const questions = [
-    {
-        title: "JavaScript 文件的扩展名是什么？",
-        a: ".js",
-        b: ".css",
-        correct: "A",
-        explanation: "JavaScript 文件通常使用 .js 扩展名。"
-    },
-    {
-        title: "数组的第一个下标是什么？",
-        a: "1",
-        b: "0",
-        correct: "B",
-        explanation: "JavaScript 数组的下标从 0 开始。"
-    },
-    {
-        title: "严格相等运算符是什么？",
-        a: "==",
-        b: "===",
-        correct: "B",
-        explanation: "=== 会同时比较值和数据类型。"
-    },
-    {
-        title: "点击按钮时常用哪个事件？",
-        a: "click",
-        b: "submit",
-        correct: "A",
-        explanation: "click 表示点击事件。"
-    },
-    {
-        title: "哪个方法可以查找网页元素？",
-        a: "querySelector",
-        b: "push",
-        correct: "A",
-        explanation: "querySelector 可以按照选择器查找网页元素。"
+// const questions = [
+//     {
+//         title: "JavaScript 文件的扩展名是什么？",
+//         a: ".js",
+//         b: ".css",
+//         correct: "A",
+//         explanation: "JavaScript 文件通常使用 .js 扩展名。"
+//     },
+//     {
+//         title: "数组的第一个下标是什么？",
+//         a: "1",
+//         b: "0",
+//         correct: "B",
+//         explanation: "JavaScript 数组的下标从 0 开始。"
+//     },
+//     {
+//         title: "严格相等运算符是什么？",
+//         a: "==",
+//         b: "===",
+//         correct: "B",
+//         explanation: "=== 会同时比较值和数据类型。"
+//     },
+//     {
+//         title: "点击按钮时常用哪个事件？",
+//         a: "click",
+//         b: "submit",
+//         correct: "A",
+//         explanation: "click 表示点击事件。"
+//     },
+//     {
+//         title: "哪个方法可以查找网页元素？",
+//         a: "querySelector",
+//         b: "push",
+//         correct: "A",
+//         explanation: "querySelector 可以按照选择器查找网页元素。"
+//     }
+// ];
+
+let questions=[];
+let progressKey = "";
+let recordKey = "";
+let state = null;
+async function loadQuestions() {
+
+  const response = await fetch("./questions.json");
+  if (!response.ok){
+    throw new Error(`加载失败，状态码是 ${response.status}`);
+  }
+
+  const data = await response.json();
+
+  if (!Array.isArray(data)){
+    throw new Error("题库格式必须是数组");
+  }
+  return data;
+  
+}
+
+async function startQuiz() {
+  showLoading();
+  try {
+    const loadedQuestions = await loadQuestions();
+
+    if (loadedQuestions.length == 0){
+      showEmpty()
+      return;
     }
-];
+
+    questions=loadedQuestions;
+
+    progressKey = `quizProgress_v2_${questions .length}`;
+    recordKey = `quizRecord_${questions .length}`;
+
+    state=loadProgress();
+    statusText.textContent = "";
+
+    showQuestion();
+  } catch(error){
+    showError(error);
+  }
+  
+}
 
 
 // ====================
 // 2. 获取网页元素
 // ====================
-// 旧进度没有记录本题是否判过分。新进度单独保存，历史成绩沿用原来的键。
-const progressKey = `quizProgress_v2_${questions.length}`;
-const recordKey = `quizRecord_${questions.length}`;
+
 
 // 2. 网页元素。变量名可以变，# 后面的 id 要和 HTML 保持一致。
 const form = document.querySelector("#quiz");
@@ -60,6 +103,9 @@ const submitButton = document.querySelector("#submit");
 const nextButton = document.querySelector("#next");
 const restartButton = document.querySelector("#restart");
 const clearRecordButton = document.querySelector("#clearRecord");
+
+const statusText = document.querySelector("#status");
+const retryButton = document.querySelector("#retry");
 
 // ====================
 // 3. 状态和业务规则
@@ -141,6 +187,37 @@ function saveRecord(finalScore){
 // 5. 页面显示
 // ====================
 
+function showLoading(){
+  statusText.textContent = "正在加载题库，请稍后";
+  questionBox.hidden = true;
+  submitButton.hidden = true;
+  nextButton.hidden = true;
+  restartButton.hidden = true;
+  retryButton.hidden = true;
+}
+
+function showEmpty(){
+  statusText.textContent = "当前没有题目，请稍后重试";
+
+  questionBox.hidden = true;
+  submitButton.hidden = true;
+  nextButton.hidden = true;
+  restartButton.hidden = true;
+  retryButton.hidden = false;
+}
+
+function showError(error) {
+  statusText.textContent = "题库加载失败，请检查服务器和文件路径";
+
+  questionBox.hidden = true;
+  submitButton.hidden = true;
+  nextButton.hidden = true;
+  restartButton.hidden = true;
+  retryButton.hidden = false;
+
+  console.error(error);
+}
+
 function showQuestion(){
   const question=questions[state.currentIndex];
   const hasAnswered = state.submittedChoice !== null;
@@ -196,6 +273,9 @@ function showResult(finalScore,record){
 
 function handleSubmit(event){
   event.preventDefault();
+  if (!state){
+    return;
+  }
   if (state.finished || state.submittedChoice !== null) return;
   const selected=form.querySelector('input[name="choice"]:checked');
   if (!selected){
@@ -213,6 +293,9 @@ function handleSubmit(event){
 }
 
 function handleNext(){
+  if (!state){
+    return;
+  }
   if (state.finished || state.submittedChoice === null) return;
 
   if (state.currentIndex === questions.length - 1) {
@@ -255,8 +338,6 @@ function finishQuiz(){
 // 7. 启动界面
 // ====================
 
-let state = loadProgress();
-
 form.addEventListener("submit",handleSubmit);
 
 nextButton.addEventListener("click",handleNext);
@@ -265,5 +346,8 @@ restartButton.addEventListener("click",handleRestart);
 
 clearRecordButton.addEventListener("click",handleClearRecord);
 
-showQuestion();
+retryButton.addEventListener("ckicl",function(){
+  startQuiz();
+});
 
+startQuiz();

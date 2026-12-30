@@ -1,0 +1,37 @@
+[
+  {
+    "title": "JavaScript 文件的扩展名是什么？",
+    "a": ".js",
+    "b": ".css",
+    "correct": "A",
+    "explanation": "JavaScript 文件通常使用 .js 扩展名。"
+  },
+  {
+    "title": "数组的第一个下标是什么？",
+    "a": "1",
+    "b": "0",
+    "correct": "B",
+    "explanation": "JavaScript 数组的下标从 0 开始。"
+  },
+  {
+    "title": "严格相等运算符是什么？",
+    "a": "==",
+    "b": "===",
+    "correct": "B",
+    "explanation": "=== 会同时比较值和数据类型。"
+  },
+  {
+    "title": "点击按钮时常用哪个事件？",
+    "a": "click",
+    "b": "submit",
+    "correct": "A",
+    "explanation": "click 表示点击事件。"
+  },
+  {
+    "title": "哪个方法可以查找网页元素？",
+    "a": "querySelector",
+    "b": "push",
+    "correct": "A",
+    "explanation": "querySelector 可以按照选择器查找网页元素。"
+  }
+]
